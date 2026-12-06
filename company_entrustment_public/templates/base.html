@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}企业AI决策助手{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-company">{{ (company.name if company else '') or '企业AI决策助手' }}</div>    <div class="topbar-user">
+      {% if current_user %}
+      <a href="{{ url_for('notify.notifications_page') }}" class="notif-bell" title="消息">
+        <span class="tab-icon">🔔</span>
+        <span id="notif-badge" class="notif-badge hidden">0</span>
+      </a>
+      {% endif %}
+      <span class="topbar-name">{{ (current_user.display_name or current_user.username) if current_user else '' }}</span>
+      <a href="{{ url_for('auth.logout') }}" id="logout-link">退出</a>
+    </div>
+  </div>
+</header>
+
+{% if current_user and not has_api_key %}
+<div class="apikey-banner">⚠️ 尚未设置 AI 密钥，AI 功能暂不可用。<a href="{{ url_for('setup.setup_page') }}">点这里设置（1 分钟）</a></div>
+{% endif %}
+
+<div class="container">
+{% block content %}{% endblock %}
+</div>
+
+{% if current_user and current_user.role == 'boss' %}
+<nav class="tabbar">
+  <div class="tabbar-inner">
+    <a class="tab {{ 'active' if request.path.startswith('/boss/dashboard') else '' }}" href="{{ url_for('boss.dashboard') }}"><span class="tab-icon">🏠</span>首页</a>
+    <a class="tab {{ 'active' if request.path.startswith('/boss/projects') else '' }}" href="{{ url_for('boss.projects') }}"><span class="tab-icon">📁</span>项目</a>
+    <a class="tab {{ 'active' if request.path.startswith('/boss/insights') else '' }}" href="{{ url_for('boss.insights') }}"><span class="tab-icon">💡</span>洞察</a>
+    <a class="tab {{ 'active' if request.path.startswith('/boss/charts') else '' }}" href="{{ url_for('boss.charts') }}"><span class="tab-icon">📊</span>图表</a>
+    <a class="tab {{ 'active' if request.path.startswith('/calendar') else '' }}" href="{{ url_for('calendar.calendar_page') }}"><span class="tab-icon">📅</span>日历</a>
+    <a class="tab {{ 'active' if request.path.startswith('/boss/coop') else '' }}" href="{{ url_for('boss.coop') }}"><span class="tab-icon">🤝</span>合作</a>
+  </div>
+</nav>
+{% elif current_user and current_user.role == 'staff' %}
+<nav class="tabbar">
+  <div class="tabbar-inner">
+    <a class="tab {{ 'active' if request.path.startswith('/staff/dashboard') else '' }}" href="{{ url_for('staff.dashboard') }}"><span class="tab-icon">🏠</span>首页</a>
+    <a class="tab {{ 'active' if request.path.startswith('/staff/tasks') else '' }}" href="{{ url_for('staff.tasks') }}"><span class="tab-icon">📝</span>任务</a>
+    <a class="tab {{ 'active' if request.path.startswith('/staff/reports') else '' }}" href="{{ url_for('staff.reports') }}"><span class="tab-icon">📄</span>报告</a>
+    <a class="tab {{ 'active' if request.path.startswith('/calendar') else '' }}" href="{{ url_for('calendar.calendar_page') }}"><span class="tab-icon">📅</span>日历</a>
+    <a class="tab {{ 'active' if request.path.startswith('/staff/worklog') else '' }}" href="{{ url_for('staff.worklog') }}"><span class="tab-icon">📈</span>我的</a>
+  </div>
+</nav>
+{% endif %}
+
+<div id="toast-container"></div>
+<div id="loading-overlay" class="loading-overlay hidden">
+  <div class="loading-box">
+    <div class="spinner"></div>
+    <div id="loading-text">处理中…</div>
+  </div>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<script>
+window.__flashes = window.__flashes || [];
+{% for cat, msg in messages %}
+window.__flashes.push([{{ cat|tojson }}, {{ msg|tojson }}]);
+{% endfor %}
+</script>
+{% endif %}
+{% endwith %}
+
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

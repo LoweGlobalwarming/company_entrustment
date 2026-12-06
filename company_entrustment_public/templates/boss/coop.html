@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}合作对接{% endblock %}
+{% block content %}
+{% set src_labels = {'form': '公开填表', 'api': '系统对接'} %}
+{% set st_labels = {'pending': '待处理', 'approved': '已批准', 'rejected': '已婉拒'} %}
+<div class="card">
+  <div class="card-title">合作请求</div>
+  {% for r in requests %}
+  <div class="coop-item">
+    <div class="list-title">{{ r.from_name or '（未留名）' }}
+      <span class="tag tag-{{ r.source }}">{{ src_labels.get(r.source, r.source) }}</span>
+      <span class="tag tag-{{ r.status }}">{{ st_labels.get(r.status, r.status) }}</span>
+    </div>
+    <div class="kv"><div class="kv-k">联系方式</div><div class="kv-v">{{ r.contact or '未留' }}</div></div>
+    <div class="kv"><div class="kv-k">合作诉求</div><div class="kv-v">{{ r.content }}</div></div>
+    {% if r.status == 'pending' %}
+      {% if r.analysis %}
+      <div class="ai-analysis">
+        <div class="card-title-sm">AI 分析</div>
+        {% for k, v in r.analysis.items() %}
+        <div class="kv"><div class="kv-k">{{ k }}</div><div class="kv-v">{{ v }}</div></div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <button class="btn btn-secondary btn-block" onclick="analyze({{ r.id }}, this)">点此生成 AI 分析</button>
+      {% endif %}
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn btn-success btn-block" onclick="approve({{ r.id }})">批准并立项</button>
+        <button class="btn btn-danger btn-block" onclick="reject({{ r.id }})">婉拒</button>
+      </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="empty">还没有合作请求。把下面的公开填表地址发给合作伙伴吧。</p>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-title">对接信息</div>
+  <div class="kv"><div class="kv-k">本公司 ID</div><div class="kv-v mono">{{ company.id }}</div></div>
+  <div class="kv"><div class="kv-k">对接 Token</div><div class="kv-v mono">{{ company.api_token or '' }}</div></div>
+  <div class="kv"><div class="kv-k">系统对接地址</div><div class="kv-v mono">{{ request.url_root }}api/coop/hook</div></div>
+  <div class="kv"><div class="kv-k">公开填表地址</div><div class="kv-v mono">{{ url_for('coop.public_form', company_id=company.id, _external=True) }}</div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function analyze(id, btn) {
+  btn.disabled = true;
+  var old = btn.textContent;
+  btn.textContent = 'AI 分析中…';
+  showLoading('AI 分析中…');
+  fetchJSON('/boss/coop/' + id + '/analyze', { body: {} })
+    .then(function () { window.location.reload(); })
+    .catch(function () { btn.disabled = false; btn.textContent = old; hideLoading(); });
+}
+function approve(id) {
+  if (!window.confirm('确定批准这个合作并立项吗？')) return;
+  showLoading();
+  fetchJSON('/boss/coop/' + id + '/approve', { body: {} })
+    .then(function () { window.location.reload(); })
+    .catch(function () { hideLoading(); });
+}
+function reject(id) {
+  if (!window.confirm('确定婉拒这个合作请求吗？')) return;
+  showLoading();
+  fetchJSON('/boss/coop/' + id + '/reject', { body: {} })
+    .then(function () { window.location.reload(); })
+    .catch(function () { hideLoading(); });
+}
+</script>
+{% endblock %}

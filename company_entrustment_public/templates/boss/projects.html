@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}项目{% endblock %}
+{% block content %}
+{% set type_labels = {'ai_suggested': 'AI推荐', 'boss_proposed': '老板自提', 'coop': '合作项目'} %}
+{% set status_labels = {'planning': '规划中', 'active': '进行中', 'done': '已完成', 'archived': '已归档'} %}
+
+<div class="card">
+  <button class="btn btn-primary btn-block" onclick="aiSuggest()">✨ AI 推荐项目</button>
+  <div style="height:10px"></div>
+  <a class="btn btn-secondary btn-block" href="{{ url_for('boss.inquiry_new') }}">自己提项目（5 轮问询）</a>
+</div>
+
+<div class="card">
+  <div class="card-title">全部项目</div>
+  {% for p in projects %}
+  <a class="list-item" href="{{ url_for('boss.project_detail', pid=p.id) }}">
+    <div class="list-main">
+      <div class="list-title">{{ p.name }}
+        <span class="tag tag-{{ p.type }}">{{ type_labels.get(p.type, p.type) }}</span>
+        <span class="tag tag-{{ p.status }}">{{ status_labels.get(p.status, p.status) }}</span>
+      </div>
+      <div class="list-sub">已完成 {{ p.progress.done }}/{{ p.progress.total }} 个任务</div>
+      <div class="progress"><span style="width:{{ p.progress.pct }}%"></span></div>
+    </div>
+  </a>
+  {% else %}
+  <p class="empty">还没有项目。点上面的按钮开始吧。</p>
+  {% endfor %}
+</div>
+
+<div id="suggest-mask" class="modal-mask">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="card-title">AI 推荐的项目</div>
+      <button class="btn-close" onclick="closeSuggest()">×</button>
+    </div>
+    <div id="suggest-list"></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+function aiSuggest() {
+  showLoading('AI 正在帮你挑项目…');
+  fetchJSON('/boss/projects/ai-suggest', { body: {} })
+    .then(function (res) {
+      hideLoading();
+      var list = (res.data && res.data.suggestions) || [];
+      renderSuggest(list);
+    })
+    .catch(function () { hideLoading(); });
+}
+function renderSuggest(list) {
+  var box = document.getElementById('suggest-list');
+  box.innerHTML = '';
+  if (!list.length) {
+    box.innerHTML = '<p class="empty">暂时没有推荐，先去「洞察」页生成几条洞察吧。</p>';
+  } else {
+    window.__suggestions = list;
+    list.forEach(function (s, i) {
+      var div = document.createElement('div');
+      div.className = 'suggest-item';
+      div.innerHTML =
+        '<div class="list-title">' + esc(s.name) + '</div>' +
+        '<div class="list-sub">' + esc(s.description) + '</div>' +
+        '<div class="list-sub reason">为什么值得做：' + esc(s.reason) + '</div>' +
+        '<div style="height:8px"></div>' +
+        '<button class="btn btn-primary btn-block" onclick="adopt(' + i + ')">采纳这个项目</button>';
+      box.appendChild(div);
+    });
+  }
+  document.getElementById('suggest-mask').classList.add('show');
+}
+function closeSuggest() { document.getElementById('suggest-mask').classList.remove('show'); }
+function adopt(i) {
+  var s = window.__suggestions[i];
+  showLoading();
+  fetchJSON('/boss/projects/adopt', { body: { name: s.name, description: s.description, reason: s.reason } })
+    .then(function () { window.location.reload(); })
+    .catch(function () { hideLoading(); });
+}
+</script>
+{% endblock %}

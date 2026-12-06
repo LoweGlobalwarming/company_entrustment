@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block content %}
+{% set type_labels = {'ai_suggested': 'AI推荐', 'boss_proposed': '老板自提', 'coop': '合作项目'} %}
+{% set status_labels = {'todo': '待开始', 'in_progress': '进行中', 'submitted': '已提交', 'reviewing': '待终审', 'done': '已完成', 'rejected': '已驳回'} %}
+
+<div class="card">
+  <div class="card-title">{{ project.name }} <span class="tag tag-{{ project.type }}">{{ type_labels.get(project.type, project.type) }}</span></div>
+  {% if project.description %}<p class="hint-text">{{ project.description }}</p>{% endif %}
+  {% if project.boss_note %}<div class="kv"><div class="kv-k">老板补充</div><div class="kv-v">{{ project.boss_note }}</div></div>{% endif %}
+  {% if project.ai_reason %}<div class="kv"><div class="kv-k">立项说明</div><div class="kv-v">{{ project.ai_reason }}</div></div>{% endif %}
+  <div class="progress"><span style="width:{{ progress.pct }}%"></span></div>
+  <div class="list-sub">进度 {{ progress.pct }}% · 已完成 {{ progress.done }}/{{ progress.total }} 个任务</div>
+</div>
+
+<div class="card">
+  <div class="card-title">AI 智能分工</div>
+  <div class="field">
+    <label>对项目的补充要求（可选，AI 会参考）</label>
+    <textarea id="boss-note" placeholder="比如：这个项目要在一个月内做完，优先做线下的部分……">{{ project.boss_note or '' }}</textarea>
+  </div>
+  <button class="btn btn-primary btn-block" onclick="decompose()">让 AI 自动分工</button>
+  <div id="ai-plan" class="hidden"></div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div class="card-title">任务列表</div>
+    <button class="btn btn-secondary btn-sm" onclick="toggleAdd()">手动添加任务</button>
+  </div>
+  <div id="add-form" class="hidden">
+    <div class="field"><label>任务名</label><input type="text" id="add-title" placeholder="要做什么"></div>
+    <div class="field"><label>交给谁</label>
+      <select id="add-assignee">
+        <option value="">（先不指定）</option>
+        {% for s in staff %}<option value="{{ s.id }}">{{ s.display_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>说明（可选）</label><textarea id="add-desc"></textarea></div>
+    <div class="field"><label>截止时间（可选）</label><input type="date" id="add-deadline"></div>
+    <button class="btn btn-primary btn-block" onclick="addTask()">保存任务</button>
+  </div>
+
+  <div id="task-list">
+    {% for t in tasks %}
+    <div class="task-item">
+      <div class="task-head">
+        <input type="checkbox" class="task-check" value="{{ t.id }}" {% if t.dispatched %}disabled{% endif %}>
+        <span class="tag tag-{{ t.status }}">{{ status_labels.get(t.status, t.status) }}</span>
+        {% if t.dispatched %}<span class="tag tag-in_progress">已下发</span>{% else %}<span class="tag tag-todo">待下发</span>{% endif %}
+      </div>
+      <div class="list-title">{{ t.title }}</div>
+      <div class="list-sub">负责人：{{ t.assignee_name or '未指定' }}{% if t.deadline %} · 截止 {{ t.deadline }}{% endif %}</div>
+      {% if t.ai_assign_reason %}<div class="list-sub reason">AI 分配理由：{{ t.ai_assign_reason }}</div>{% endif %}
+      {% if t.boss_note %}<div class="list-sub">老板补充：{{ t.boss_note }}</div>{% endif %}
+      {% if t.description %}<div class="list-sub">{{ t.description }}</div>{% endif %}
+    </div>
+    {% else %}
+    <p class="empty">还没有任务。点上面的「让 AI 自动分工」试试。</p>
+    {% endfor %}
+  </div>
+  <button class="btn btn-primary btn-block" onclick="dispatch()">下发所选任务</button>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+window.__staff = {{ staff|tojson }};
+function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+
+function decompose() {
+  var note = document.getElementById('boss-note').value;
+  showLoading('AI 正在分工，约需 1 分钟');
+  fetchJSON('/boss/projects/{{ project.id }}/decompose', { body: { boss_note: note } })
+    .then(function (res) {
+      hideLoading();
+      renderPlan((res.data && res.data.tasks) || []);
+    })
+    .catch(function () { hideLoading(); });
+}
+
+function renderPlan(tasks) {
+  var box = document.getElementById('ai-plan');
+  box.innerHTML = '';
+  if (!tasks.length) {
+    box.innerHTML = '<p class="empty">AI 没生成出任务，可能员工画像信息不足。用「手动添加任务」吧。</p>';
+    box.classList.remove('hidden');
+    return;
+  }
+  tasks.forEach(function (t) {
+    var opts = '<option value="">未指定</option>' + (window.__staff || []).map(function (s) {
+      var sel = (String(s.id) === String(t.assignee_id)) ? ' selected' : '';
+      return '<option value="' + s.id + '"' + sel + '>' + esc(s.display_name || s.id) + '</option>';
+    }).join('');
+    var card = document.createElement('div');
+    card.className = 'task-item';
+    card.innerHTML =
+      '<div class="task-head"><input type="checkbox" class="task-check" value="' + t.id + '">' +
+      '<span class="tag tag-todo">待下发</span></div>' +
+      '<div class="field"><label>任务名</label><input type="text" class="t-title" value="' + esc(t.title) + '"></div>' +
+      '<div class="field"><label>交给谁</label><select class="t-assignee">' + opts + '</select></div>' +
+      '<div class="field"><label>说明</label><textarea class="t-desc">' + esc(t.description) + '</textarea></div>' +
+      '<div class="field"><label>截止时间</label><input type="date" class="t-deadline"></div>' +
+      (t.reason ? '<div class="list-sub reason">AI 分配理由：' + esc(t.reason) + '</div>' : '') +
+      '<button class="btn btn-secondary btn-block" onclick="saveTask(' + t.id + ', this)">保存这条任务</button>';
+    box.appendChild(card);
+  });
+  box.classList.remove('hidden');
+  box.scrollIntoView({ behavior: 'smooth' });
+}
+
+function saveTask(id, btn) {
+  var card = btn.closest('.task-item');
+  var body = {
+    assignee_id: card.querySelector('.t-assignee').value,
+    title: card.querySelector('.t-title').value,
+    description: card.querySelector('.t-desc').value,
+    deadline: card.querySelector('.t-deadline').value
+  };
+  showLoading();
+  fetchJSON('/boss/tasks/' + id + '/adjust', { body: body })
+    .then(function () { hideLoading(); })
+    .catch(function () { hideLoading(); });
+}
+
+function addTask() {
+  var title = document.getElementById('add-title').value;
+  if (!title) { toast('请填写任务名', 'warn'); return; }
+  var body = {
+    title: title,
+    assignee_id: document.getElementById('add-assignee').value,
+    description: document.getElementById('add-desc').value,
+    deadline: document.getElementById('add-deadline').value
+  };
+  showLoading();
+  fetchJSON('/boss/projects/{{ project.id }}/task-add', { body: body })
+    .then(function () { window.location.reload(); })
+    .catch(function () { hideLoading(); });
+}
+
+function dispatch() {
+  var ids = [];
+  document.querySelectorAll('.task-check:checked').forEach(function (c) { ids.push(parseInt(c.value, 10)); });
+  if (!ids.length) { toast('先勾选要下发的任务', 'warn'); return; }
+  showLoading();
+  fetchJSON('/boss/projects/{{ project.id }}/dispatch', { body: { task_ids: ids } })
+    .then(function () { window.location.reload(); })
+    .catch(function () { hideLoading(); });
+}
+
+function toggleAdd() { document.getElementById('add-form').classList.toggle('hidden'); }
+</script>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}提项目{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-title">用一句话说说你想做的项目</div>
+  <p class="hint-text">AI 会连续问你 5 个问题，帮你把想法想清楚，最后出一份立项结论。</p>
+  <form method="post" action="{{ url_for('boss.inquiry_new') }}">
+    <div class="field">
+      <textarea name="topic" placeholder="比如：我想做一个给本地餐馆送食材的平台……" required></textarea>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">开始问询</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}报告终审{% endblock %}
+{% block content %}
+{% set ai_labels = {'passed': 'AI初评通过', 'unavailable': 'AI暂不可用'} %}
+<div class="card">
+  <div class="card-title">待你终审的报告</div>
+  {% for r in reports %}
+  <a class="list-item" href="{{ url_for('boss.report_review', rid=r.id) }}">
+    <div class="list-main">
+      <div class="list-title">{{ r.task_title }} <span class="tag tag-{{ r.ai_status }}">{{ ai_labels.get(r.ai_status, r.ai_status) }}</span></div>
+      <div class="list-sub">{{ r.author_name or '未知' }} · {{ r.project_name }} · {{ r.created_at }}</div>
+    </div>
+  </a>
+  {% else %}
+  <p class="empty">没有待审报告，都处理完啦。</p>
+  {% endfor %}
+</div>
+{% endblock %}

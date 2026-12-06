@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}首页 - 老板端{% endblock %}
+{% block content %}
+<h2 class="page-title">你好，{{ current_user.display_name or current_user.username }}</h2>
+
+<div class="stat-grid">
+  <div class="stat"><div class="num">{{ pending_reports }}</div><div class="lbl">待审报告</div></div>
+  <div class="stat"><div class="num">{{ pending_coops }}</div><div class="lbl">待处理合作</div></div>
+  <div class="stat"><div class="num">{{ active_projects }}</div><div class="lbl">进行中项目</div></div>
+  <div class="stat"><div class="num">{{ running_tasks }}</div><div class="lbl">进行中任务</div></div>
+  <div class="stat"><div class="num">{{ staff_count }}</div><div class="lbl">员工数</div></div>
+</div>
+
+<div class="card invite-card">
+  <div class="card-title">邀请员工加入</div>
+  <p class="hint-text">把这个邀请码发给员工，员工在手机上打开「用邀请码加入」页面输入即可。</p>
+  <div class="invite-code" id="invite-code">{{ company.invite_code or '' }}</div>
+  <button class="btn btn-secondary btn-block" onclick="copyInvite()">点这里复制邀请码</button>
+</div>
+
+<div class="card">
+  <div class="card-title">最近的项目</div>
+  {% for p in recent_projects %}
+  <a class="list-item" href="{{ url_for('boss.project_detail', pid=p.id) }}">
+    <div class="list-main">
+      <div class="list-title">{{ p.name }}</div>
+      <div class="list-sub">已完成 {{ p.progress.done }}/{{ p.progress.total }} 个任务</div>
+      <div class="progress"><span style="width:{{ p.progress.pct }}%"></span></div>
+    </div>
+    <div class="list-sub">{{ p.progress.pct }}%</div>
+  </a>
+  {% else %}
+  <p class="empty">还没有项目，点底部「项目」去创建一个吧。</p>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-title">📅 今日日程</div>
+  <div class="today-events">
+    {% for e in today_events %}
+    <div class="cal-event"><b>{{ e.start_time or '全天' }}</b> {{ e.title }}</div>
+    {% else %}
+    <p class="empty">今天没有日程安排。<a href="{{ url_for('calendar.calendar_page') }}">去日历添加</a></p>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">💾 数据备份</div>
+  {% if last_backup %}
+  <p class="hint-text">数据每天自动备份一次，保留最近一年。最近备份：{{ last_backup.date }}（{{ last_backup.file }}）</p>
+  {% else %}
+  <p class="hint-text">自动备份已开启（每天一次，保留一年），今天的备份将在首次写入数据后生成。</p>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function copyInvite() {
+  var el = document.getElementById('invite-code');
+  var code = (el.textContent || '').trim();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(code).then(function () { toast('邀请码已复制', 'success'); })
+      .catch(function () { fallbackCopy(code); });
+  } else { fallbackCopy(code); }
+}
+function fallbackCopy(text) {
+  var ta = document.createElement('textarea');
+  ta.value = text; document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); toast('邀请码已复制', 'success'); }
+  catch (e) { toast('复制失败，请手动记录：' + text, 'warn'); }
+  document.body.removeChild(ta);
+}
+</script>
+{% endblock %}

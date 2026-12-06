@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}项目问询{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-title">你想做的项目：{{ session.topic }}</div>
+  <div class="list-sub">第 {{ session.round }} 轮 / 共 5 轮</div>
+</div>
+
+<div class="chat">
+  {% for m in messages %}
+  <div class="msg msg-{{ m.role }}">
+    <div class="msg-content">{{ m.content }}</div>
+    <div class="meta">{{ 'AI' if m.role == 'ai' else '老板' }} · 第 {{ m.round }} 轮</div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if session.status == 'active' %}
+<div class="card">
+  <form method="post" action="{{ url_for('boss.inquiry', sid=session.id) }}">
+    <div class="field">
+      <label>你的回答</label>
+      <textarea name="answer" placeholder="直接写你的想法……" required></textarea>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">提交回答</button>
+  </form>
+  <div class="btn-row" style="margin-top:10px">
+    <form method="post" action="{{ url_for('boss.inquiry_finish', sid=session.id) }}" class="inline-form">
+      <button type="submit" class="btn btn-secondary btn-block">提前结束并出结论</button>
+    </form>
+    <form method="post" action="{{ url_for('boss.inquiry_abandon', sid=session.id) }}" class="inline-form">
+      <button type="submit" class="btn btn-danger btn-block" onclick="return confirm('确定放弃这次问询吗？')">放弃</button>
+    </form>
+  </div>
+</div>
+{% elif session.status == 'done' %}
+<div class="card">
+  <div class="card-title">AI 立项结论</div>
+  {% if conclusion %}
+    {% for k, v in conclusion.items() %}
+    <div class="kv"><div class="kv-k">{{ k }}</div><div class="kv-v">{{ v }}</div></div>
+    {% endfor %}
+  {% else %}
+  <p class="empty">暂无结论。</p>
+  {% endif %}
+  <form method="post" action="{{ url_for('boss.inquiry_create_project', sid=session.id) }}">
+    <button type="submit" class="btn btn-primary btn-block">确认立项</button>
+  </form>
+</div>
+{% else %}
+<div class="card"><p class="empty">这次问询已放弃。</p></div>
+{% endif %}
+{% endblock %}

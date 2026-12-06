@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}{{ item.stock_name }} 分析报告{% endblock %}
+{% block content %}
+{% set q = (item.snapshot.get('quote') or {}) %}
+{% set ind = (item.snapshot.get('indicators') or {}) %}
+{% set fin = (item.snapshot.get('finance') or {}) %}
+{% set rep = item.report or {} %}
+{% set res = item.research or {} %}
+{% set rating_colors = {'强烈买入': '#dc2626', '买入': '#ef4444', '持有': '#f59e0b', '减持': '#3b82f6', '卖出': '#16a34a'} %}
+
+<a class="btn btn-secondary btn-sm" href="{{ url_for('boss.stocks') }}">← 返回记录</a>
+
+<div class="card stock-report">
+  <div class="stock-report-head">
+    <span class="stock-name">{{ item.stock_name }}（{{ item.stock_code }}）</span>
+    <span class="stock-price">{{ q.get('最新价', '—') }}</span>
+    <span class="stock-chg {{ 'up' if (q.get('涨跌幅%') or 0) >= 0 else 'down' }}">
+      {{ '+' if (q.get('涨跌幅%') or 0) >= 0 else '' }}{{ q.get('涨跌幅%', '—') }}%
+    </span>
+    <span class="stock-rating" style="background:{{ rating_colors.get(rep.get('评级',''), '#6b7280') }}">{{ rep.get('评级', '—') }}</span>
+  </div>
+  <div class="stock-line">分析时间：{{ item.created_at }} · 行情时间：{{ q.get('数据时间', '—') }}</div>
+
+  <div class="stock-sec">评级说明：{{ rep.get('评级说明', '—') }}</div>
+  <div class="stock-sec">目标价区间：<b>{{ rep.get('目标价区间', '数据不足') }}</b></div>
+
+  <div class="stock-sec"><b>核心理由</b>
+    <ul>{% for r in rep.get('核心理由', []) %}<li>{{ r }}</li>{% endfor %}</ul>
+  </div>
+
+  <div class="stock-sec"><b>多维评分</b>
+    <div class="score-rows">
+      {% for k, v in (rep.get('评分') or {}).items() %}
+      <div class="score-row"><span class="score-name">{{ k }}</span>
+        <div class="score-bar"><span style="width:{{ (v or 0) * 10 }}%"></span></div>
+        <span class="score-val">{{ v or 0 }}</span></div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="stock-sec"><b>操作建议</b><p>{{ rep.get('操作建议', '—') }}</p></div>
+  <div class="stock-sec"><b>关键假设</b><p>{{ rep.get('关键假设', '—') }}</p></div>
+  <div class="stock-sec"><b>风险提示</b>
+    <ul>{% for r in rep.get('风险提示', []) %}<li>{{ r }}</li>{% endfor %}</ul>
+  </div>
+</div>
+
+{% if res %}
+<div class="card">
+  <div class="card-title">研究员分维度研报</div>
+  {% for k in ['基本面分析', '估值分析', '技术面分析', '资金与情绪'] %}
+  {% if res.get(k) %}
+  <div class="stock-sec"><b>{{ k }}</b><p>{{ res.get(k) }}</p></div>
+  {% endif %}
+  {% endfor %}
+  {% if res.get('关键风险') %}
+  <div class="stock-sec"><b>研究员提示的风险</b>
+    <ul>{% for r in res.get('关键风险', []) %}<li>{{ r }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-title">数据快照（判断依据）</div>
+  <div class="stock-sec"><b>行情</b>
+    <p>最新价 {{ q.get('最新价') }} · 今开 {{ q.get('今开') }} · 最高 {{ q.get('最高') }} · 最低 {{ q.get('最低') }} ·
+    昨收 {{ q.get('昨收') }} · 成交量 {{ q.get('成交量(手)') }} 手 · 换手率 {{ q.get('换手率%') }}% ·
+    市盈率(动) {{ q.get('市盈率(动)') }} · 市净率 {{ q.get('市净率') }} · 总市值 {{ '%.0f'|format((q.get('总市值(元)') or 0) / 100000000) }} 亿</p>
+  </div>
+  {% if fin %}
+  <div class="stock-sec"><b>财务（{{ fin.get('报告期') }} {{ fin.get('报告类型') }}）</b>
+    <p>营收 {{ fin.get('营业总收入(亿)') }} 亿（同比 {{ fin.get('营收同比%') }}%）·
+    归母净利 {{ fin.get('归母净利润(亿)') }} 亿（同比 {{ fin.get('净利润同比%') }}%）·
+    ROE {{ fin.get('加权ROE%') }}% · 毛利率 {{ fin.get('销售毛利率%') }}% · 净利率 {{ fin.get('销售净利率%') }}% ·
+    资产负债率 {{ fin.get('资产负债率%') }}% · EPS {{ fin.get('每股收益') }}</p>
+  </div>
+  {% endif %}
+  <div class="stock-sec"><b>技术指标（程序精确计算）</b>
+    <p>MA5 {{ ind.get('MA5') }} · MA10 {{ ind.get('MA10') }} · MA20 {{ ind.get('MA20') }} · MA60 {{ ind.get('MA60') }} ·
+    MACD DIF {{ ind.get('MACD_DIF') }} / DEA {{ ind.get('MACD_DEA') }} · RSI14 {{ ind.get('RSI14') }}（{{ ind.get('RSI状态') }}）·
+    近5日 {{ ind.get('近5日涨跌%') }}% · 近20日 {{ ind.get('近20日涨跌%') }}% · 年化波动率 {{ ind.get('年化波动率%') }}% ·
+    量比 {{ ind.get('量比') }} · 52周最高 {{ ind.get('52周最高') }} / 最低 {{ ind.get('52周最低') }} ·
+    距高点回撤 {{ ind.get('距52周高点回撤%') }}% · 均线多头排列：{{ '是' if ind.get('均线多头排列') else '否' }}</p>
+  </div>
+  <div class="insight-sources">
+    <div class="insight-sources-label">📚 信息源</div>
+    <div class="insight-source">· 东方财富公开行情数据（{{ q.get('数据时间', '—') }}）</div>
+    <div class="insight-source">· 东方财富 F10 财务数据（{{ fin.get('报告期', '—') }}）</div>
+    <div class="insight-source">· 程序精确计算的技术指标（MA/MACD/RSI/BOLL/波动率）</div>
+    <div class="insight-source">· AI 行业知识库 + 股票分析方法论（每周迭代）</div>
+  </div>
+  <div class="stock-disclaimer">⚠️ 本分析由 AI 基于公开数据生成，仅供老板参考，不构成投资建议。市场有风险，决策需谨慎。</div>
+</div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}首页 - 员工端{% endblock %}
+{% block content %}
+{% set status_map = {'todo': '待开始', 'in_progress': '进行中', 'submitted': '已提交', 'reviewing': '待终审', 'done': '已完成', 'rejected': '已驳回'} %}
+<h2 class="page-title">你好，{{ current_user.display_name or current_user.username }}</h2>
+
+<div class="stat-grid">
+  <div class="stat"><div class="num">{{ counts.todo }}</div><div class="lbl">待开始</div></div>
+  <div class="stat"><div class="num">{{ counts.in_progress }}</div><div class="lbl">进行中</div></div>
+  <div class="stat"><div class="num">{{ counts.reviewing }}</div><div class="lbl">待终审</div></div>
+  <div class="stat"><div class="num">{{ counts.done }}</div><div class="lbl">已完成</div></div>
+</div>
+
+<div class="card">
+  <div class="card-title">正在做的任务</div>
+  {% for t in recent %}
+  <a class="list-item" href="{{ url_for('staff.task_detail', tid=t.id) }}">
+    <div class="list-main">
+      <div class="list-title">{{ t.title }} <span class="tag tag-{{ t.status }}">{{ status_map.get(t.status, t.status) }}</span></div>
+      <div class="list-sub">{{ t.project_name }}{% if t.deadline %} · 截止 {{ t.deadline }}{% endif %}</div>
+    </div>
+  </a>
+  {% else %}
+  <p class="empty">现在没有进行中的任务，去「任务」页看看。</p>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-title">📅 今日日程</div>
+  <div class="today-events">
+    {% for e in today_events %}
+    <div class="cal-event"><b>{{ e.start_time or '全天' }}</b> {{ e.title }}</div>
+    {% else %}
+    <p class="empty">今天没有日程安排。<a href="{{ url_for('calendar.calendar_page') }}">去日历添加</a></p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

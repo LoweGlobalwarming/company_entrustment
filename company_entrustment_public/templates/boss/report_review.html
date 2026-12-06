@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}报告审核{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-title">{{ report.task_title }}</div>
+  <div class="list-sub">员工：{{ report.author_name or '未知' }} · 项目：{{ report.project_name }} · 提交时间：{{ report.created_at }}</div>
+</div>
+
+<div class="card">
+  <div class="card-title">报告正文</div>
+  <div class="report-body">{{ report.content_text or '（无正文，仅附件）' }}</div>
+</div>
+
+<div class="card">
+  <div class="card-title">附件与工时</div>
+  {% if report.attachments %}
+    {% for a in report.attachments %}
+    <div class="list-item"><span>{{ a.get('name') or a.get('file') or '' }}</span></div>
+    {% endfor %}
+  {% else %}
+  <p class="empty">没有附件。</p>
+  {% endif %}
+  <div class="kv"><div class="kv-k">申报工时</div><div class="kv-v">{{ report.hours or 0 }} 小时</div></div>
+</div>
+
+<div class="card">
+  <div class="card-title">AI 初评</div>
+  {% set rv = report.ai_review or {} %}
+  {% if report.ai_status == 'unavailable' %}
+  <p class="empty">AI 暂不可用，请直接人工判断。</p>
+  {% elif rv %}
+  <div class="kv"><div class="kv-k">是否通过</div><div class="kv-v">{{ '通过' if rv.get('pass') else '未通过' }}</div></div>
+  <div class="kv"><div class="kv-k">评价意见</div><div class="kv-v">{{ rv.get('comment') or '' }}</div></div>
+  <div class="kv"><div class="kv-k">分工契合度</div><div class="kv-v">{{ rv.get('fit') or '' }}</div></div>
+  {% else %}
+  <p class="empty">暂无 AI 初评。</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-title">你的决定</div>
+  <form method="post" action="{{ url_for('boss.report_review', rid=report.id) }}">
+    <div class="field">
+      <label>意见（通过可留空，驳回请写明原因）</label>
+      <textarea name="comment" placeholder="驳回时务必写明，让员工知道怎么改……"></textarea>
+    </div>
+    <div class="btn-row">
+      <button type="submit" name="action" value="approve" class="btn btn-success btn-block">通过</button>
+      <button type="submit" name="action" value="reject" class="btn btn-danger btn-block">驳回</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>加入公司 - 企业AI决策助手</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-body">
+<div class="auth-wrap">
+  <div class="auth-card">
+    <h1>用邀请码加入公司</h1>
+    <p class="sub">找老板要一个 6 位邀请码，输进去就能加入。</p>
+    <form method="post" action="{{ url_for('auth.join') }}">
+      <div class="field">
+        <label>邀请码</label>
+        <input type="text" name="invite_code" value="{{ invite_code or '' }}" placeholder="比如 AB3CD5" required autofocus>
+      </div>
+      {% if not current_user %}
+      <div class="field">
+        <label>登录账号</label>
+        <input type="text" name="username" placeholder="起一个登录账号" required>
+      </div>
+      <div class="field">
+        <label>密码</label>
+        <input type="password" name="password" placeholder="至少 4 位" required>
+      </div>
+      <div class="field">
+        <label>你的名字（可选）</label>
+        <input type="text" name="display_name" placeholder="比如：小李">
+      </div>
+      {% else %}
+      <p class="hint-text">当前登录：{{ current_user.display_name or current_user.username }}，输入邀请码即可加入。</p>
+      {% endif %}
+      <button type="submit" class="btn btn-primary btn-block">加入公司</button>
+    </form>
+    <div class="auth-links">
+      <a href="{{ url_for('auth.login') }}">已有账号？去登录</a>
+    </div>
+  </div>
+</div>
+<div id="toast-container"></div>
+<div id="loading-overlay" class="loading-overlay hidden"><div class="loading-box"><div class="spinner"></div><div id="loading-text">处理中…</div></div></div>
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<script>window.__flashes = window.__flashes || [];{% for cat, msg in messages %}window.__flashes.push([{{ cat|tojson }}, {{ msg|tojson }}]);{% endfor %}</script>
+{% endif %}
+{% endwith %}
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+</body>
+</html>

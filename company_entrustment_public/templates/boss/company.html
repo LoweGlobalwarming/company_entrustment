@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}公司画像{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-title">填一下公司情况</div>
+  <p class="hint-text">用大白话介绍你的公司：做什么的、有多少人、做过啥项目。也可以上传文件让 AI 一起看。</p>
+  <form method="post" action="{{ url_for('boss.company_profile') }}" enctype="multipart/form-data">
+    <div class="field">
+      <textarea name="raw_text" placeholder="比如：我们是做食品批发的，有 12 个人，主要客户是本地超市，最近想做线上零售……">{{ company.raw_profile_text or '' }}</textarea>
+    </div>
+    <div class="field">
+      <label>上传文件（可选，可多选）</label>
+      <input type="file" name="files" multiple>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">提交给 AI 解析</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-title">AI 帮你整理的公司画像</div>
+  {% if profile %}
+    {% for key in ['定位', '行业', '规模', '组织架构', '核心优势', '主要挑战', '竞品情况'] %}
+    <div class="kv"><div class="kv-k">{{ key }}</div><div class="kv-v">{{ profile.get(key) or '待老板补充' }}</div></div>
+    {% endfor %}
+    {% set dirs = profile.get('建议调研方向') %}
+    {% if dirs %}
+    <div class="kv"><div class="kv-k">建议调研方向</div><div class="kv-v">{{ dirs|join('、') if dirs is iterable and dirs is not string else dirs }}</div></div>
+    {% endif %}
+  {% else %}
+  <p class="empty">还没有画像。填完上面的信息，点「提交给 AI 解析」，AI 会帮你整理出来。</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-title">做过的项目和成就</div>
+  {% if achievements %}
+    {% for a in achievements %}
+    <div class="kv">
+      <div class="kv-k">{{ a.get('名称') or '（未命名）' }}</div>
+      <div class="kv-v">{{ a.get('说明') or '' }}</div>
+    </div>
+    {% endfor %}
+  {% else %}
+  <p class="empty">暂无记录。</p>
+  {% endif %}
+</div>
+{% endblock %}

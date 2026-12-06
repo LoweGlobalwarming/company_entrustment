@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}消息 - {{ (company.name if company else '') or '企业AI决策助手' }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>🔔 消息</h1>
+  <button id="mark-all-btn" class="btn btn-secondary btn-sm">全部标记已读</button>
+</div>
+
+{% if notifications %}
+<div class="card notif-list">
+  {% for n in notifications %}
+  <a class="notif-item {{ '' if n.is_read else 'unread' }}" href="{{ n.link if n.link else '#' }}">
+    <div class="notif-content">{{ n.content }}</div>
+    <div class="notif-time">{{ n.created_at }}</div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card empty-tip">暂时没有消息。新任务下发、报告待审时会在这里提醒你。</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('mark-all-btn').addEventListener('click', function () {
+  var btn = this;
+  btn.disabled = true;
+  fetchJSON('/api/notifications/read', { method: 'POST' }).then(function (res) {
+    if (res && res.ok) {
+      toast('已全部标记为已读', 'success');
+      setTimeout(function () { location.reload(); }, 600);
+    }
+  }).finally(function () { btn.disabled = false; });
+});
+</script>
+{% endblock %}

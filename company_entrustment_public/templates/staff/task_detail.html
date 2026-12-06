@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ task.title }}{% endblock %}
+{% block content %}
+{% set status_map = {'todo': '待开始', 'in_progress': '进行中', 'submitted': '已提交', 'reviewing': '待终审', 'done': '已完成', 'rejected': '已驳回'} %}
+{% set ai_map = {'pending': '待AI评价', 'passed': 'AI初评通过', 'failed': 'AI初评未通过', 'unavailable': 'AI暂不可用'} %}
+{% set boss_map = {'pending': '待老板审核', 'approved': '已通过', 'rejected': '已驳回'} %}
+
+<div class="card">
+  <div class="card-title">{{ task.title }} <span class="tag tag-{{ task.status }}">{{ status_map.get(task.status, task.status) }}</span></div>
+  <div class="list-sub">项目：{{ task.project_name }}{% if task.deadline %} · 截止 {{ task.deadline }}{% endif %}</div>
+  {% if task.description %}<div class="kv"><div class="kv-k">任务说明</div><div class="kv-v">{{ task.description }}</div></div>{% endif %}
+  {% if task.boss_note %}<div class="kv"><div class="kv-k">老板补充</div><div class="kv-v">{{ task.boss_note }}</div></div>{% endif %}
+  {% if task.status == 'todo' %}
+  <button class="btn btn-primary btn-block" onclick="startTask()">开始任务</button>
+  {% endif %}
+</div>
+
+{% if task.status in ['todo', 'in_progress', 'submitted', 'rejected'] %}
+<div class="card">
+  <div class="card-title">提交报告</div>
+  <form method="post" action="{{ url_for('staff.task_report', tid=task.id) }}" enctype="multipart/form-data">
+    <div class="field">
+      <label>报告内容</label>
+      <textarea name="content" placeholder="写清楚你做了什么、结果怎么样……"></textarea>
+    </div>
+    <div class="field">
+      <label>上传附件（可选，可多选）</label>
+      <input type="file" name="files" multiple>
+    </div>
+    <div class="field">
+      <label>这次花了多少小时</label>
+      <input type="number" name="hours" min="0" max="24" step="0.5" value="1">
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">提交报告</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-title">我的历史报告</div>
+  {% for r in reports %}
+  <div class="report-item">
+    <div class="list-title">报告 #{{ r.id }} · {{ r.created_at }}
+      <span class="tag tag-{{ r.ai_status }}">{{ ai_map.get(r.ai_status, r.ai_status) }}</span>
+      <span class="tag tag-{{ r.boss_status }}">{{ boss_map.get(r.boss_status, r.boss_status) }}</span>
+    </div>
+    {% if r.ai_review %}
+      <div class="kv"><div class="kv-k">AI 是否通过</div><div class="kv-v">{{ '通过' if r.ai_review.get('pass') else '未通过' }}</div></div>
+      {% if r.ai_review.get('comment') %}<div class="kv"><div class="kv-k">AI 意见</div><div class="kv-v">{{ r.ai_review.get('comment') }}</div></div>{% endif %}
+      {% if r.ai_review.get('fit') %}<div class="kv"><div class="kv-k">分工契合度</div><div class="kv-v">{{ r.ai_review.get('fit') }}</div></div>{% endif %}
+    {% endif %}
+    {% if r.boss_comment %}<div class="kv"><div class="kv-k">老板意见</div><div class="kv-v">{{ r.boss_comment }}</div></div>{% endif %}
+  </div>
+  {% else %}
+  <p class="empty">还没提交过报告。</p>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function startTask() {
+  showLoading();
+  fetchJSON('/staff/tasks/{{ task.id }}/start', { body: {} })
+    .then(function () { window.location.reload(); })
+    .catch(function () { hideLoading(); });
+}
+</script>
+{% endblock %}

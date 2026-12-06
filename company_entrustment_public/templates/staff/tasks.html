@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}我的任务{% endblock %}
+{% block content %}
+{% set status_map = {'todo': '待开始', 'in_progress': '进行中', 'submitted': '已提交', 'reviewing': '待终审', 'done': '已完成', 'rejected': '已驳回'} %}
+<div class="card">
+  <div class="card-title">我的任务</div>
+  {% for t in tasks %}
+  <a class="list-item" href="{{ url_for('staff.task_detail', tid=t.id) }}">
+    <div class="list-main">
+      <div class="list-title">{{ t.title }} <span class="tag tag-{{ t.status }}">{{ status_map.get(t.status, t.status) }}</span></div>
+      <div class="list-sub">{{ t.project_name }}{% if t.deadline %} · 截止 {{ t.deadline }}{% endif %}</div>
+    </div>
+  </a>
+  {% else %}
+  <p class="empty">还没有任务。老板下发任务后这里会显示。</p>
+  {% endfor %}
+</div>
+{% endblock %}

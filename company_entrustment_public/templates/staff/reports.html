@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}我的报告{% endblock %}
+{% block content %}
+{% set ai_map = {'pending': '待AI评价', 'passed': 'AI初评通过', 'failed': 'AI初评未通过', 'unavailable': 'AI暂不可用'} %}
+{% set boss_map = {'pending': '待老板审核', 'approved': '已通过', 'rejected': '已驳回'} %}
+<div class="card">
+  <div class="card-title">我的报告记录</div>
+  {% for r in reports %}
+  <div class="report-item">
+    <div class="list-title">{{ r.task_title }} <span class="tag tag-{{ r.ai_status }}">{{ ai_map.get(r.ai_status, r.ai_status) }}</span></div>
+    <div class="list-sub">{{ r.project_name }} · {{ r.created_at }} · {{ r.hours or 0 }} 小时</div>
+    {% if r.ai_review and r.ai_review.get('comment') %}<div class="kv"><div class="kv-k">AI 意见</div><div class="kv-v">{{ r.ai_review.get('comment') }}</div></div>{% endif %}
+    <div class="kv"><div class="kv-k">老板审核</div><div class="kv-v">{{ boss_map.get(r.boss_status, r.boss_status) }}{% if r.boss_comment %}：{{ r.boss_comment }}{% endif %}</div></div>
+  </div>
+  {% else %}
+  <p class="empty">还没有报告。</p>
+  {% endfor %}
+</div>
+{% endblock %}

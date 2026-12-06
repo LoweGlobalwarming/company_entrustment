@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}股票分析记录{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>📈 股票分析记录</h1>
+  <a class="btn btn-primary btn-sm" href="{{ url_for('boss.insights') }}">去分析</a>
+</div>
+
+<div class="card">
+  <div class="card-title">分析方法论</div>
+  <p class="hint-text">当前版本 v{{ strategy.version }}，最近迭代：{{ strategy.updated_at or '尚未迭代（初始版本）' }}。每周自动复盘迭代一次。</p>
+  {% if strategy.lessons %}
+  <div class="insight-sources">
+    <div class="insight-sources-label">📚 迭代沉淀的教训</div>
+    {% for s in strategy.lessons %}<div class="insight-source">· {{ s }}</div>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+{% if analyses %}
+<div class="card notif-list">
+  {% for a in analyses %}
+  <a class="notif-item" href="{{ url_for('boss.stock_detail', sid=a.id) }}">
+    <div class="notif-content">{{ a.stock_name }}（{{ a.stock_code }}）
+      {% if a.rating %}<span class="tag tag-high">{{ a.rating }}</span>{% endif %}
+    </div>
+    <div class="notif-time">{{ a.created_at }} · {{ (a.summary or '')[:30] }}</div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card empty-tip">还没有分析记录。到「洞察」页输入股票名称，开始第一次教授级分析吧。</div>
+{% endif %}
+{% endblock %}

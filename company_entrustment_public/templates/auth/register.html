@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>注册 - 企业AI决策助手</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-body">
+<div class="auth-wrap">
+  <div class="auth-card">
+    <h1>注册你的公司</h1>
+    <p class="sub">注册后你就是老板，会自动生成邀请码，发给员工即可加入。</p>
+    <form method="post" action="{{ url_for('auth.register') }}">
+      <div class="field">
+        <label>登录账号</label>
+        <input type="text" name="username" placeholder="起一个登录账号" required autofocus>
+      </div>
+      <div class="field">
+        <label>密码</label>
+        <input type="password" name="password" placeholder="至少 4 位" required>
+      </div>
+      <div class="field">
+        <label>你的名字（可选）</label>
+        <input type="text" name="display_name" placeholder="比如：王老板">
+      </div>
+      <div class="field">
+        <label>公司名称</label>
+        <input type="text" name="company_name" placeholder="比如：老王食品批发有限公司" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">注册并开始</button>
+    </form>
+    <div class="auth-links">
+      <a href="{{ url_for('auth.login') }}">已经有账号？直接登录</a>
+    </div>
+  </div>
+</div>
+<div id="toast-container"></div>
+<div id="loading-overlay" class="loading-overlay hidden"><div class="loading-box"><div class="spinner"></div><div id="loading-text">处理中…</div></div></div>
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<script>window.__flashes = window.__flashes || [];{% for cat, msg in messages %}window.__flashes.push([{{ cat|tojson }}, {{ msg|tojson }}]);{% endfor %}</script>
+{% endif %}
+{% endwith %}
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% block title %}日历{% endblock %}
+{% block content %}
+<div class="cal-head">
+  <a class="cal-nav" href="{{ data.prev_link }}">‹</a>
+  <button class="cal-title" onclick="openPicker()">
+    {{ data.anchor_label }}<span class="cal-caret">▼</span>
+  </button>
+  <a class="cal-nav" href="{{ data.next_link }}">›</a>
+</div>
+<div class="cal-switch">
+  <a class="{{ 'active' if data.view == 'week' else '' }}" href="{{ data.week_link }}">周</a>
+  <a class="{{ 'active' if data.view == 'month' else '' }}" href="{{ data.month_link }}">月</a>
+  <a class="{{ 'active' if data.view == 'year' else '' }}" href="{{ data.year_link }}">年</a>
+  <span class="cal-range">{{ data.range_label }}</span>
+</div>
+
+<div class="card cal-card">
+
+{% if data.view == 'week' %}
+<div class="cal-week-head">
+  {% for d in data.days %}
+  <div class="cal-week-col">
+    <div class="cal-wd {{ 'today' if d.is_today else '' }}">周{{ d.weekday }}</div>
+    <div class="cal-wd-day {{ 'today' if d.is_today else '' }}">{{ d.day }}</div>
+  </div>
+  {% endfor %}
+</div>
+<div class="cal-week-body">
+  {% for d in data.days %}
+  <div class="cal-week-col" onclick="openAdd('{{ d.date }}')">
+    {% for e in d.events %}
+    <div class="cal-event" data-id="{{ e.id }}" data-title="{{ e.title }}" data-note="{{ e.note }}"
+         data-date="{{ e.event_date }}" data-start="{{ e.start_time }}" data-end="{{ e.end_time }}"
+         onclick="event.stopPropagation(); openEdit(this)">
+      <div class="cal-event-time">{{ e.start_time or '全天' }}</div>
+      <div class="cal-event-title">{{ e.title }}</div>
+    </div>
+    {% endfor %}
+    <div class="cal-add-hint">＋</div>
+  </div>
+  {% endfor %}
+</div>
+
+{% elif data.view == 'month' %}
+<div class="cal-month-head">
+  {% for w in ['一','二','三','四','五','六','日'] %}<div class="cal-month-hd">周{{ w }}</div>{% endfor %}
+</div>
+<div class="cal-month-grid">
+  {% for c in data.cells %}
+  <div class="cal-month-cell {{ 'dim' if not c.in_month else '' }} {{ 'today' if c.is_today else '' }}"
+       onclick="openAdd('{{ c.date }}')">
+    <div class="cal-cell-day">{{ c.day }}</div>
+    {% for e in c.events[:2] %}
+    <div class="cal-event mini" data-id="{{ e.id }}" data-title="{{ e.title }}" data-note="{{ e.note }}"
+         data-date="{{ e.event_date }}" data-start="{{ e.start_time }}" data-end="{{ e.end_time }}"
+         onclick="event.stopPropagation(); openEdit(this)">{{ e.title }}</div>
+    {% endfor %}
+    {% if c.events|length > 2 %}<div class="cal-more">+{{ c.events|length - 2 }} 更多</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+{% else %}
+<div class="cal-year-grid">
+  {% for m in data.months %}
+  <div class="cal-year-month">
+    <a class="cal-year-label" href="{{ url_for('calendar.calendar_page', view='month', date=m.cells[0].date) }}">{{ m.label }}</a>
+    <div class="cal-year-mini">
+      <div class="cal-mini-head">{% for w in ['一','二','三','四','五','六','日'] %}<span>{{ w }}</span>{% endfor %}</div>
+      <div class="cal-mini-grid">
+        {% for c in m.cells %}
+        <span class="cal-mini-cell {{ 'dim' if not c.in_month else '' }} {{ 'today' if c.is_today else '' }} {{ 'has' if c.has_events else '' }}"
+              onclick="location.href='/calendar?view=month&date={{ c.date }}'">{{ c.day }}</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<p class="cal-tip">点击某一天即可添加日程。日程会作为 AI 分析你时间安排的依据。</p>
+</div>
+
+<!-- 滚筒日期选择器 -->
+<div id="picker-overlay" class="modal-overlay hidden" onclick="if(event.target===this)closePicker()">
+  <div class="modal picker-modal">
+    <div class="modal-title">快速跳转日期</div>
+    <div class="picker-cols">
+      <div class="picker-col" id="pick-year"></div>
+      <div class="picker-col" id="pick-month"></div>
+      <div class="picker-col" id="pick-day"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closePicker()">取消</button>
+      <button class="btn btn-primary" onclick="confirmPicker()">跳转</button>
+    </div>
+  </div>
+</div>
+
+<!-- 日程编辑弹窗 -->
+<div id="event-overlay" class="modal-overlay hidden" onclick="if(event.target===this)closeEvent()">
+  <div class="modal">
+    <div class="modal-title" id="event-modal-title">添加日程</div>
+    <input type="hidden" id="event-id">
+    <label class="field-label">标题</label>
+    <input type="text" id="event-title" class="input" placeholder="比如：客户洽谈会">
+    <label class="field-label">日期</label>
+    <input type="date" id="event-date" class="input">
+    <label class="field-label">时间（不填 = 全天）</label>
+    <div class="time-row">
+      <input type="time" id="event-start" class="input"> ~ <input type="time" id="event-end" class="input">
+    </div>
+    <label class="field-label">备注</label>
+    <textarea id="event-note" class="input" rows="2" placeholder="补充说明（可选）"></textarea>
+    <div class="modal-actions">
+      <button id="event-del-btn" class="btn btn-danger hidden" onclick="deleteEvent()">删除</button>
+      <button class="btn btn-secondary" onclick="closeEvent()">取消</button>
+      <button class="btn btn-primary" onclick="saveEvent()">保存</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+var CUR_VIEW = '{{ data.view }}';
+var ANCHOR = '{{ data.anchor }}';
+var PICKER_YEARS = {{ picker_years|tojson }};
+var selYear, selMonth, selDay;
+
+function openAdd(date) {
+  document.getElementById('event-modal-title').textContent = '添加日程';
+  document.getElementById('event-id').value = '';
+  document.getElementById('event-title').value = '';
+  document.getElementById('event-date').value = date;
+  document.getElementById('event-start').value = '';
+  document.getElementById('event-end').value = '';
+  document.getElementById('event-note').value = '';
+  document.getElementById('event-del-btn').classList.add('hidden');
+  document.getElementById('event-overlay').classList.remove('hidden');
+  document.getElementById('event-title').focus();
+}
+
+function openEdit(el) {
+  document.getElementById('event-modal-title').textContent = '编辑日程';
+  document.getElementById('event-id').value = el.getAttribute('data-id');
+  document.getElementById('event-title').value = el.getAttribute('data-title');
+  document.getElementById('event-date').value = el.getAttribute('data-date');
+  document.getElementById('event-start').value = el.getAttribute('data-start') || '';
+  document.getElementById('event-end').value = el.getAttribute('data-end') || '';
+  document.getElementById('event-note').value = el.getAttribute('data-note') || '';
+  document.getElementById('event-del-btn').classList.remove('hidden');
+  document.getElementById('event-overlay').classList.remove('hidden');
+}
+
+function closeEvent() { document.getElementById('event-overlay').classList.add('hidden'); }
+
+function saveEvent() {
+  var id = document.getElementById('event-id').value;
+  var body = {
+    title: document.getElementById('event-title').value.trim(),
+    event_date: document.getElementById('event-date').value,
+    start_time: document.getElementById('event-start').value,
+    end_time: document.getElementById('event-end').value,
+    note: document.getElementById('event-note').value.trim()
+  };
+  if (!body.title) { toast('请填写日程标题', 'warn'); return; }
+  if (!body.event_date) { toast('请选择日期', 'warn'); return; }
+  var url = id ? '/api/calendar/events/' + id + '/update' : '/api/calendar/events';
+  showLoading('保存中…');
+  fetchJSON(url, { method: 'POST', body: body })
+    .then(function () { window.location.reload(); })
+    .catch(function () { hideLoading(); });
+}
+
+function deleteEvent() {
+  var id = document.getElementById('event-id').value;
+  if (!id || !window.confirm('确定删除这条日程吗？')) return;
+  fetchJSON('/api/calendar/events/' + id + '/delete', { method: 'POST' })
+    .then(function () { window.location.reload(); })
+    .catch(function () {});
+}
+
+/* ---- 滚筒日期选择器 ---- */
+function daysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
+
+function openPicker() {
+  var parts = ANCHOR.split('-');
+  selYear = parseInt(parts[0], 10);
+  selMonth = parseInt(parts[1], 10);
+  selDay = parseInt(parts[2], 10);
+  renderPicker();
+  document.getElementById('picker-overlay').classList.remove('hidden');
+}
+function closePicker() { document.getElementById('picker-overlay').classList.add('hidden'); }
+
+function renderPicker() {
+  var yCol = document.getElementById('pick-year');
+  var mCol = document.getElementById('pick-month');
+  var dCol = document.getElementById('pick-day');
+  yCol.innerHTML = '';
+  PICKER_YEARS.forEach(function (y) {
+    var b = document.createElement('button');
+    b.textContent = y + '年';
+    b.className = 'pick-item' + (y === selYear ? ' picked' : '');
+    b.onclick = function () { selYear = y; selDay = Math.min(selDay, daysInMonth(selYear, selMonth)); renderPicker(); };
+    yCol.appendChild(b);
+  });
+  mCol.innerHTML = '';
+  for (var m = 1; m <= 12; m++) {
+    var b = document.createElement('button');
+    b.textContent = m + '月';
+    b.className = 'pick-item' + (m === selMonth ? ' picked' : '');
+    b.onclick = (function (mm) { return function () { selMonth = mm; selDay = Math.min(selDay, daysInMonth(selYear, selMonth)); renderPicker(); }; })(m);
+    mCol.appendChild(b);
+  }
+  dCol.innerHTML = '';
+  for (var d = 1; d <= daysInMonth(selYear, selMonth); d++) {
+    var b2 = document.createElement('button');
+    b2.textContent = d + '日';
+    b2.className = 'pick-item' + (d === selDay ? ' picked' : '');
+    b2.onclick = (function (dd) { return function () { selDay = dd; renderPicker(); }; })(d);
+    dCol.appendChild(b2);
+  }
+  // 滚动到选中项
+  var picked = document.querySelectorAll('.pick-item.picked');
+  picked.forEach(function (el) {
+    var col = el.parentNode;
+    col.scrollTop = el.offsetTop - col.clientHeight / 2 + el.clientHeight / 2;
+  });
+}
+
+function confirmPicker() {
+  var date = selYear + '-' + ('0' + selMonth).slice(-2) + '-' + ('0' + selDay).slice(-2);
+  window.location.href = '/calendar?view=' + CUR_VIEW + '&date=' + date;
+}
+</script>
+{% endblock %}

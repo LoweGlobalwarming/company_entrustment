@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}员工管理{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-title">我的员工</div>
+  {% for s in staff %}
+  <div class="member-card">
+    <div class="member-head">
+      <span class="member-name">{{ s.display_name or ('员工#' ~ s.id) }}</span>
+      <span class="tag {{ 'tag-in_progress' if s.load > 0 else 'tag-done' }}">{{ s.load }} 个任务在做</span>
+    </div>
+    {% if s.profile %}
+      {% for key in ['技能', '经验', '擅长领域', '工作风格'] %}
+        {% if s.profile.get(key) %}
+        <div class="kv"><div class="kv-k">{{ key }}</div><div class="kv-v">{{ s.profile.get(key) }}</div></div>
+        {% endif %}
+      {% endfor %}
+    {% else %}
+    <p class="empty">还没填个人画像。</p>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="empty">还没有员工。把首页的邀请码发给员工加入吧。</p>
+  {% endfor %}
+</div>
+{% endblock %}

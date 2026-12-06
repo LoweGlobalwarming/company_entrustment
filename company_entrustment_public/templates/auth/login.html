@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 - 企业AI决策助手</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-body">
+<div class="auth-wrap">
+  <div class="auth-card">
+    <h1>企业AI决策助手</h1>
+    <p class="sub">登录后开始干活</p>
+    {% if not has_api_key %}
+    <div class="stock-disclaimer">⚠️ 尚未设置 AI 密钥，AI 功能暂不可用。<a href="{{ url_for('setup.setup_page') }}">去设置（1 分钟）</a></div>
+    {% endif %}
+    <div class="demo-box">
+      <div class="demo-title">🎁 没有账号？先体验演示账号</div>
+      <div class="demo-btns">
+        <a class="btn btn-primary" href="{{ url_for('auth.demo_login', role='boss') }}">演示老板账号</a>
+        <a class="btn btn-secondary" href="{{ url_for('auth.demo_login', role='staff') }}">演示员工账号</a>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('auth.login') }}">
+      <div class="field">
+        <label>登录账号</label>
+        <input type="text" name="username" placeholder="输入你的账号" required autofocus>
+      </div>
+      <div class="field">
+        <label>密码</label>
+        <input type="password" name="password" placeholder="输入密码" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">登录</button>
+    </form>
+    <div class="auth-links">
+      <a href="{{ url_for('auth.register') }}">我是老板，注册开公司</a>
+      <a href="{{ url_for('auth.join') }}">我是员工，用邀请码加入</a>
+    </div>
+  </div>
+</div>
+<div id="toast-container"></div>
+<div id="loading-overlay" class="loading-overlay hidden"><div class="loading-box"><div class="spinner"></div><div id="loading-text">处理中…</div></div></div>
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<script>window.__flashes = window.__flashes || [];{% for cat, msg in messages %}window.__flashes.push([{{ cat|tojson }}, {{ msg|tojson }}]);{% endfor %}</script>
+{% endif %}
+{% endwith %}
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+</body>
+</html>

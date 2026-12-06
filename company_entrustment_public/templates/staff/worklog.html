@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}我的工作量{% endblock %}
+{% block content %}
+<div class="stat-grid">
+  <div class="stat"><div class="num">{{ total_hours }}</div><div class="lbl">累计工时（小时）</div></div>
+  <div class="stat"><div class="num">{{ week_hours }}</div><div class="lbl">近 7 天工时</div></div>
+  <div class="stat"><div class="num">{{ total_logs }}</div><div class="lbl">提交报告次数</div></div>
+</div>
+
+<div class="card">
+  <div class="card-title">我的工作量</div>
+  <div class="field">
+    <select id="work-range">
+      <option value="week" selected>近 7 天</option>
+      <option value="month">近 30 天</option>
+      <option value="year">近 12 个月</option>
+    </select>
+  </div>
+  <div id="work-bar" class="chart-box"></div>
+</div>
+
+<div class="card">
+  <div class="card-title">工时热点图（近 30 天）</div>
+  <div id="heatmap" class="chart-box" style="height:240px"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+function loadWorkload() {
+  var range = document.getElementById('work-range').value;
+  fetchJSON('/api/charts/workload?range=' + range, { method: 'GET' })
+    .then(function (res) {
+      var d = res.data || {};
+      initBarChart(document.getElementById('work-bar'), d.labels || [], d.values || []);
+    }).catch(function () {});
+}
+function loadHeatmap() {
+  fetchJSON('/api/charts/heatmap?range=month', { method: 'GET' })
+    .then(function (res) {
+      initHeatmapCalendar(document.getElementById('heatmap'), (res.data && res.data.data) || []);
+    }).catch(function () {});
+}
+document.getElementById('work-range').addEventListener('change', loadWorkload);
+loadWorkload();
+loadHeatmap();
+</script>
+{% endblock %}

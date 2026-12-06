@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}图表{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-title">项目进度</div>
+  <div class="field">
+    <select id="proj-select">
+      <option value="">选择一个项目</option>
+      {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div id="proj-pie" class="chart-box"></div>
+  <div id="proj-bar" class="chart-box"></div>
+</div>
+
+<div class="card">
+  <div class="card-title">成员横向对比</div>
+  <div class="field">
+    <select id="member-proj-select">
+      <option value="">选择一个项目</option>
+      {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div id="member-bar" class="chart-box"></div>
+</div>
+
+<div class="card">
+  <div class="card-title">工作量</div>
+  <div class="field">
+    <select id="work-range">
+      <option value="day">今天</option>
+      <option value="week" selected>近 7 天</option>
+      <option value="month">近 30 天</option>
+      <option value="year">近 12 个月</option>
+    </select>
+  </div>
+  <div class="field">
+    <select id="work-user">
+      <option value="">全员</option>
+      {% for s in staff %}<option value="{{ s.id }}">{{ s.display_name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div id="work-bar" class="chart-box"></div>
+</div>
+
+<div class="card">
+  <div class="card-title">工时热点图</div>
+  <div class="field">
+    <select id="heat-range">
+      <option value="month" selected>近 30 天</option>
+      <option value="year">近一年</option>
+    </select>
+  </div>
+  <div id="heatmap" class="chart-box" style="height:240px"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+var statusMap = { todo: '待开始', in_progress: '进行中', submitted: '已提交', reviewing: '待终审', done: '已完成', rejected: '已驳回' };
+
+function loadProgress() {
+  var pid = document.getElementById('proj-select').value;
+  if (!pid) return;
+  fetchJSON('/api/charts/project-progress?project_id=' + pid, { method: 'GET' })
+    .then(function (res) {
+      var d = res.data || {};
+      var pieData = [];
+      Object.keys(statusMap).forEach(function (k) {
+        if (d.statuses && d.statuses[k]) pieData.push({ name: statusMap[k], value: d.statuses[k] });
+      });
+      initPieChart(document.getElementById('proj-pie'), pieData);
+      var members = d.members || [];
+      initGroupBar(document.getElementById('proj-bar'),
+        members.map(function (m) { return m.name; }),
+        [
+          { name: '已完成', data: members.map(function (m) { return m.done; }) },
+          { name: '任务总数', data: members.map(function (m) { return m.total; }) }
+        ]);
+    }).catch(function () {});
+}
+
+function loadMemberCompare() {
+  var pid = document.getElementById('member-proj-select').value;
+  if (!pid) return;
+  fetchJSON('/api/charts/member-compare?project_id=' + pid, { method: 'GET' })
+    .then(function (res) {
+      var members = (res.data && res.data.members) || [];
+      initGroupBar(document.getElementById('member-bar'),
+        members.map(function (m) { return m.name; }),
+        [
+          { name: '已完成', data: members.map(function (m) { return m.done; }) },
+          { name: '任务总数', data: members.map(function (m) { return m.total; }) },
+          { name: '工时', data: members.map(function (m) { return m.hours; }) }
+        ]);
+    }).catch(function () {});
+}
+
+function loadWorkload() {
+  var range = document.getElementById('work-range').value;
+  var uid = document.getElementById('work-user').value;
+  var q = '/api/charts/workload?range=' + range;
+  if (uid) q += '&user_id=' + uid;
+  fetchJSON(q, { method: 'GET' })
+    .then(function (res) {
+      var d = res.data || {};
+      initBarChart(document.getElementById('work-bar'), d.labels || [], d.values || []);
+    }).catch(function () {});
+}
+
+function loadHeatmap() {
+  var range = document.getElementById('heat-range').value;
+  fetchJSON('/api/charts/heatmap?range=' + range, { method: 'GET' })
+    .then(function (res) {
+      initHeatmapCalendar(document.getElementById('heatmap'), (res.data && res.data.data) || []);
+    }).catch(function () {});
+}
+
+document.getElementById('proj-select').addEventListener('change', loadProgress);
+document.getElementById('member-proj-select').addEventListener('change', loadMemberCompare);
+document.getElementById('work-range').addEventListener('change', loadWorkload);
+document.getElementById('work-user').addEventListener('change', loadWorkload);
+document.getElementById('heat-range').addEventListener('change', loadHeatmap);
+loadWorkload();
+loadHeatmap();
+</script>
+{% endblock %}

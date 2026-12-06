@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设置 AI 密钥 - 企业AI决策助手</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="container" style="margin-top: 30px;">
+  <h2 class="page-title">🔑 设置你的 AI 密钥</h2>
+  <div class="card">
+    <p class="hint-text">
+      本程序的所有 AI 能力（洞察、股票分析、智能分工等）需要调用
+      <b>DeepSeek</b> 大模型，请填写<b>你自己的</b> API Key（按用量付费，官方定价很低）。
+    </p>
+    <p class="hint-text">
+      还没有 Key？去 <a href="https://platform.deepseek.com" target="_blank">platform.deepseek.com</a>
+      注册后，在「API Keys」页面点创建即可免费获取（新用户通常有赠送额度）。
+    </p>
+
+    {% if has_key %}
+    <div class="stock-disclaimer">✅ 本机已保存一个 API Key。重新填写可更换，也可点下方"清除"。</div>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('setup.setup_page') }}" data-no-loading>
+      <label class="field-label">DeepSeek API Key</label>
+      <input type="password" id="api-key-input" name="api_key" class="input"
+             placeholder="sk-xxxxxxxxxxxxxxxx" autocomplete="off">
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="test-btn" onclick="testKey()">先测试连接</button>
+        <button type="submit" class="btn btn-primary">保存并进入</button>
+      </div>
+    </form>
+    {% if has_key %}
+    <form method="POST" action="{{ url_for('setup.setup_clear') }}" data-no-loading style="margin-top:10px">
+      <button type="submit" class="btn btn-danger btn-block" style="background:#ef4444">清除已保存的 Key</button>
+    </form>
+    {% endif %}
+
+    <div style="margin-top:14px">
+      <a class="btn btn-secondary btn-block" href="{{ url_for('auth.login') }}">先跳过，用演示账号体验界面</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🔒 安全性说明（请放心）</div>
+    <div class="stock-sec">
+      <ul>
+        <li><b>只存在你自己电脑上</b>：Key 仅保存为本机文件 <code>data/secret.json</code>，该文件已在
+          <code>.gitignore</code> 中排除，<b>不会</b>被上传到 GitHub 或任何地方。</li>
+        <li><b>只发给 DeepSeek 官方</b>：程序只在调用 AI 时，通过 HTTPS 加密连接把 Key 直接发送给
+          DeepSeek 官方服务器（api.deepseek.com），不经过任何第三方。</li>
+        <li><b>代码开源可审查</b>：本项目全部代码公开，你可以搜索代码里的 Key 处理逻辑自行验证。</li>
+        <li><b>建议</b>：在 DeepSeek 平台设置每月消费限额；发现 Key 泄露随时在平台删除重建。</li>
+        <li><b>随时可清除</b>：点上方"清除已保存的 Key"即可从本机删除。</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+<script>
+function testKey() {
+  var input = document.getElementById('api-key-input');
+  var key = input.value.trim();
+  if (!key) { toast('请先粘贴 API Key', 'warn'); return; }
+  var btn = document.getElementById('test-btn');
+  btn.disabled = true; btn.textContent = '测试中…';
+  var fd = new FormData();
+  fd.append('api_key', key);
+  fetch('/setup/test', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+    .then(function (r) { return r.json(); })
+    .then(function (d) { toast(d.message || (d.ok ? '可用' : '失败'), d.ok ? 'success' : 'error'); })
+    .catch(function () { toast('网络异常，请重试', 'error'); })
+    .finally(function () { btn.disabled = false; btn.textContent = '先测试连接'; });
+}
+</script>
+</body>
+</html>
